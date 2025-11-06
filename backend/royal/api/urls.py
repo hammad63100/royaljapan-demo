@@ -1,7 +1,9 @@
 from . import update
 from django.urls import path
 from royal.api.views import *
+from royal.api.views import HealthCheckView
 urlpatterns = [
+    path('healthz', HealthCheckView.as_view()),
     path('login', UserLoginView.as_view()),
     path('admin/login', AdminLoginView.as_view()),
     path('register', UserRegisterView.as_view()),

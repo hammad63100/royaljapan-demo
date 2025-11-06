@@ -1,9 +1,12 @@
-// import { useNavigate } from "react-router-dom";
+//import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {useRouter} from "next/navigation";
+import WalletHeader from "./WalletHeader";
 
 function Header(){
     const [show, setShow] = useState(false)
+    const [account, setAccount] = useState(null)
+    const [connecting, setConnecting] = useState(false)
     // const navigate = useNavigate()
     const router = useRouter()
 
@@ -12,6 +15,55 @@ function Header(){
         let id = localStorage.getItem("userID");
         router.push(`/${id}`)
     }
+
+    // short form like 0x1234...ABCD
+    const shortAddress = (addr)=>{
+        if(!addr) return ''
+        return addr.slice(0,6) + '...' + addr.slice(-4)
+    }
+
+    // request accounts from injected provider (MetaMask)
+    const connectWallet = async ()=>{
+        try{
+            if(!window.ethereum) return alert('No Ethereum provider found. Install MetaMask.')
+            setConnecting(true)
+            const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' })
+            if(accounts && accounts[0]) setAccount(accounts[0])
+        }catch(e){
+            console.error('connectWallet', e)
+        }finally{setConnecting(false)}
+    }
+
+    const copyAddress = async ()=>{
+        if(!account) return
+        try{
+            await navigator.clipboard.writeText(account)
+            // lightweight feedback
+            const prev = document.getElementById('copy-feedback')
+            if(prev) prev.textContent = 'Copied!'
+            setTimeout(()=>{ if(prev) prev.textContent = '' }, 1500)
+        }catch(e){ console.error('copy failed', e) }
+    }
+
+    useEffect(()=>{
+        // check already connected
+        if(window.ethereum && window.ethereum.selectedAddress){
+            setAccount(window.ethereum.selectedAddress)
+        }
+        // listen for account changes
+        const handleAccountsChanged = (accounts)=>{
+            if(accounts && accounts[0]) setAccount(accounts[0])
+            else setAccount(null)
+        }
+        if(window.ethereum && window.ethereum.on){
+            window.ethereum.on('accountsChanged', handleAccountsChanged)
+        }
+        return ()=>{
+            if(window.ethereum && window.ethereum.removeListener){
+                window.ethereum.removeListener('accountsChanged', handleAccountsChanged)
+            }
+        }
+    }, [])
      return (
       
         <>
@@ -32,6 +84,7 @@ function Header(){
                     </a>
                     <div className="badge">0</div>
                 </div>
+                <WalletHeader />
                 <div onClick={()=>setShow(true)} className="navMenu sp" id="navMenu">
                     <span>MENU</span>
                     <div className="menuItem">
@@ -44,6 +97,9 @@ function Header(){
             <div id="sideMenu" className={`sideMenu ${show?"show":""}`}>
                 <div className="sidelogo">
                     <img src="/assets//images/header_logo_sp.svg" alt=""/>
+                </div>
+                <div style={{padding:12}}>
+                    <WalletHeader />
                 </div>
                 <div onClick={()=>setShow(false)} className="close" id="closeMenu">
                     <div className="close-item">

@@ -18,6 +18,8 @@ stripe.api_key = "sk_test_2510"
 
 # from django.db import connection
 from rest_framework.views import APIView
+from django.http import JsonResponse
+from pathlib import Path
 
 class UserLoginView(RetrieveAPIView):
     permission_classes = (AllowAny,)
@@ -583,3 +585,24 @@ def random_with_N_digits(n):
     range_start = 10**(n-1)
     range_end = (10**n)-1
     return str(randint(range_start, range_end))
+
+
+class HealthCheckView(APIView):
+    permission_classes = (AllowAny,)
+
+    def get(self, request):
+        # Read version from repository VERSION file or fallback to env var
+        version = os.environ.get('APP_VERSION')
+        if not version:
+            try:
+                # locate repo root (two parents up from this file -> backend/royal/api -> backend/royal -> backend)
+                base = Path(__file__).resolve().parents[2]
+                version_file = base / 'VERSION'
+                if version_file.exists():
+                    version = version_file.read_text(encoding='utf-8').strip()
+                else:
+                    version = 'unknown'
+            except Exception:
+                version = 'unknown'
+
+        return JsonResponse({'status': 'ok', 'version': version})
